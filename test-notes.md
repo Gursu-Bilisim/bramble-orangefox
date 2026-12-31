@@ -5,35 +5,38 @@ Tested by the maintainer before publishing. Update this file for every release.
 | Item | Value |
 |---|---|
 | Device | Google Pixel 4a (5G), bramble |
-| ROM | lineage-24.0-20261024-NIGHTLY-bramble (Android 17), slot a |
-| Security patch (system / vendor) | 2026-10-01 / 2023-11-05 |
-| Kernel (from the ROM boot.img) | 4.19.325-cip136-st20-g2af5306961ae, clang 22.0.2 |
+| ROM | lineage-24.0-20261226-NIGHTLY-bramble (Android 17) |
+| Security patch (system / vendor) | 2026-12-01 / 2023-11-05 |
+| Kernel (from the ROM boot.img) | 4.19.325-cip137-st21-g1a30e65b3214, clang 22.0.2 |
 | Lock screen | pattern, Titan M (Weaver) |
-| Image SHA-256 | 60a974c2ccef8bca15efef0c748dbc255b0ff35b0e057aea5cf53a4b2aba1cc8 |
+| Image SHA-256 | fc5e1324a4fb0fde862b1b0af6f2bda7dc908534b29cc57a018db501a636cace |
 
-Changes from v2026.10.22: the shared `system/vold` patch (no recursive `restorecon` over the
-credential-encrypted storage after decryption; gatekeeper `mdfpp` instance looked up first), the
-shared recovery patch with the persist mount check and the `minuitwrp` changes from gts7xlwifi,
-and the 2026.11.09 tools. The ramdisk's `recovery` binary contains the new vold (`mdfpp`).
+This image is for lineage-24.0-20261226. The kernel changed from `cip136` to `cip137`, so the
+v2026.11.09 image must not be flashed on this build, and this image must not be flashed on
+lineage-24.0-20261024.
 
-Tests with this image, flashed to `vendor_boot_a` (slot a active):
+Changes from v2026.11.09: kernel modules, kernel and `dtbo` from lineage-24.0-20261226, security
+patch 2026-12-01, and the shared `system/vold` patch with the `fscrypt` session keyring (used for
+FBE v1 on other devices, no effect on bramble). This is a clean product build. The incremental
+v2026.11.09 build still had a `libtar.so` with the older vold code; its `recovery` binary was up to
+date.
+
+Tests:
 
 | Test | Result | Notes |
 |---|---|---|
+| ROM update from OrangeFox v2026.11.09 to the inactive slot | OK | microG installed from the new slot's Lineage recovery before the first boot; it was listed and its account was kept |
+| Flash this image to the new slot after the first Android boot | OK | `fastboot flash vendor_boot_<slot>` |
 | Decrypt /data with the pattern | OK | |
-| ADB | OK | |
-| `/data/misc_ce/0/checkin` label after decrypting in OrangeFox | OK | `u:object_r:checkin_data_file:s0:c512,c768`, the same as in Android before flashing |
+| ADB and MTP | OK | |
 | Android boot with this vendor_boot | OK | |
-| `checkin` label and user storage in Android afterwards | OK | `s0:c512,c768`, `sys.user.0.ce_available` `true`; the directory's time stayed 2026-11-01 07:45, so it was not recreated; logcat has no `Relabelling` or `deleting for recreation` line, and `vold_prepare_subdirs` ran without error |
+| Android boot with a root-patched boot.img of this build | OK | |
+| `patch-check.ps1` against the ROM zip | OK | `RESULT: match`, no `DECRYPT` line |
 | `recovery-inspect.ps1` 2026.11.09 | OK | all lines |
-| `patch-check.ps1` against the ROM boot.img | OK | `RESULT: match` |
+| Files taken from the ROM (`first_stage_ramdisk`, `lib/modules`) | OK | 251 files in the image, identical to the ROM's |
 
-With the earlier images, each OrangeFox session that decrypted `/data` relabelled `checkin` to
-`s0`, and LineageOS 24 deleted and recreated the directory on the next boot (see
-[patches/README.md](patches/README.md)). The directory's time, 2026-11-01 07:45, is from such an
-earlier recreation.
-
-Not repeated with this image (tested with v2026.10.21 and v2026.10.22 on LineageOS 24.0): MTP,
-USB-OTG storage, backup and restore, zip install from OrangeFox, slot switching.
+Not repeated with this image: the `checkin` label after decrypting (tested with v2026.11.09),
+USB-OTG storage, backup and restore, zip install and slot switching from OrangeFox (tested with
+v2026.10.21 and v2026.10.22 on LineageOS 24.0).
 
 Not tested: Format Data, repeated wrong patterns (Titan M throttling).

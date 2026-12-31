@@ -18,7 +18,8 @@ AB_OTA_PARTITIONS += \
     vendor \
     vendor_boot
 
-# Vendor ramdisk: first_stage_ramdisk and lib/modules from LineageOS 23.2, unchanged.
+# Vendor ramdisk: first_stage_ramdisk and lib/modules from the LineageOS build named in
+# NOTICE, unchanged.
 # The normal Android boot uses these files as well.
 BRAMBLE_VENDOR_RAMDISK := $(LOCAL_PATH)/prebuilt/vendor_ramdisk
 PRODUCT_COPY_FILES += \

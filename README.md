@@ -26,8 +26,9 @@ its own `TEST-NOTES.md`.
 `vendor_boot` is not only the recovery here. Android's first stage boots from it too, and it
 carries the kernel modules of one LineageOS build (`lib/modules`, 221 modules). Consequences:
 
-- Use an image built for the LineageOS build you run. `patch-check.ps1` compares the security
-  patch and the module version with the ROM's `boot.img` or OTA zip.
+- Use an image built for the LineageOS build you run. PatchCheck (Windows and Android) and
+  `patch-check.ps1` compare the device, the kernel modules and the security patch with the
+  LineageOS zip: [Before installing: check the recovery](#before-installing-check-the-recovery).
 - A LineageOS OTA replaces `vendor_boot` and removes OrangeFox. Do not flash an older OrangeFox
   image after an update: if the kernel changed, the modules no longer load and Android may not
   boot. Wait for a matching release or build one.
@@ -39,12 +40,15 @@ carries the kernel modules of one LineageOS build (`lib/modules`, 221 modules). 
 ## Installing
 
 1. Unlock the bootloader and keep the stock `vendor_boot` of your LineageOS build. Either extract
-   it from the LineageOS zip (`payload.bin`, for example with payload-dumper-go), or copy it on
-   the phone with `adb root` (userdebug builds) and
+   it from the LineageOS zip (**Save the ROM's images** in PatchCheck, or
+   `patch-check.ps1 -Zip <LineageOS zip> -SaveTo <folder>`), or copy it on the phone with
+   `adb root` (userdebug builds) and
    `adb shell dd if=/dev/block/by-name/vendor_boot_a of=/sdcard/vendor_boot_a.img`
    (use your active slot).
-2. Check the image: `patch-check.ps1 -BootImg <ROM boot.img> -RecoveryImg <OrangeFox .img>`.
-   Flash it only if `RESULT` is a match and no `DECRYPT` line appears.
+2. Check the image against the zip of the LineageOS build you run, with PatchCheck or
+   `patch-check.ps1 -Zip <LineageOS zip> -RecoveryImg <OrangeFox .img>`; see
+   [Before installing: check the recovery](#before-installing-check-the-recovery). Flash it only if
+   the PatchCheck card is green, or if the script prints `RESULT: match` and no `DECRYPT` line.
 3. `fastboot flash vendor_boot_a <OrangeFox .img>` for the active slot, or install the `.zip` from a
    running OrangeFox (it writes `vendor_boot_a` and `vendor_boot_b`).
 4. The bootloader does not accept `fastboot reboot recovery`; choose Recovery mode in the
@@ -61,7 +65,9 @@ slot starts without OrangeFox. The steps below put OrangeFox, add-ons and root b
 slot. They were written while updating the test device from lineage-24.0-20261017 on slot b to
 lineage-24.0-20261024 on slot a; the pictures are from that update.
 
-### Before installing: patch-check
+### Before installing: check the recovery
+
+Check whether your OrangeFox image fits the new LineageOS build before you install the build.
 
 The installed build is shown in Settings, System, Updater, or with root:
 
@@ -72,16 +78,44 @@ adb shell su -c "grep ro.lineage.version /product/etc/build.prop"
 `getprop ro.lineage.version` may show a value changed by a spoofing module, and the `adb shell`
 user cannot read the file without root.
 
+**Recommended: PatchCheck**, an app for Windows and Android. Download it from
+[PatchCheck releases](https://github.com/Gursu-Bilisim/PatchCheck/releases): the zip of the
+`windows-v…` release (needs the
+[.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)) or the APK of the
+`android-v…` release (Android 8.0 or later, no root). It only reads the files and flashes nothing.
+
+1. Choose the whole LineageOS zip as the ROM. A bare `boot.img` or `payload.bin` does not say which
+   device it is for, so it cannot give a green result.
+2. Choose your OrangeFox `.img` or `.zip` as the recovery.
+3. Read the card:
+
+| Card | What to do |
+|---|---|
+| Green: `This image fits. Install the ROM, let Android start once, then flash this image to the new slot.` | Continue with step 1; flash this image in step 6. If you are checking an image for the build that already runs on the phone, flash it to the active slot. |
+| Yellow: `Android starts with this image, but the recovery cannot decrypt /data. Wait for an image built for this ROM.` | The kernel modules fit, but the new build has a later security patch month or Android version. Wait for an OrangeFox image built for the new build. |
+| Red: `Do not flash this image on this ROM: Android may not start.` | The kernel changed (lineage-24.0-20261226: `cip136` to `cip137`) or was rebuilt (23.2 to 24.0). Wait for an OrangeFox image built for the new build. |
+| Red: `Do not flash: ...` | The image is for another device, or it reports a later security patch month or Android version than the ROM. Do not flash it on this ROM. |
+
+If only the kernel or the security patch does not fit, you can still install the ROM: the package
+writes its own `vendor_boot`, so the new slot starts Android and has Lineage recovery. Skip step 6
+until there is a matching image.
+
+**Alternative: the script** `patch-check.ps1` from this repository, on a Windows computer:
+
 ```
 powershell -ExecutionPolicy Bypass -File patch-check.ps1 -Zip <new LineageOS zip> -RecoveryImg <your OrangeFox .img | .zip>
 ```
+
+Give the whole LineageOS zip with `-Zip`. With `-BootImg` the script cannot compare the device and
+writes `RESULT: device not compared` instead of a match.
 
 | Line | Meaning for this update |
 |---|---|
 | `ROM INSTALL: Android starts` | The package writes its own `vendor_boot`, so the new slot starts Android and Lineage recovery. This is the normal case. |
 | `RESULT: match` | Your OrangeFox image fits the new build's kernel and can be flashed to the new slot in step 6. |
-| `RESULT: do not flash` | The kernel was rebuilt (23.2 to 24.0 was such a case). Wait for an OrangeFox image built for the new build. |
+| `RESULT: do not flash` | The kernel changed (lineage-24.0-20261226: `cip136` to `cip137`) or was rebuilt (23.2 to 24.0). Wait for an OrangeFox image built for the new build. |
 | `DECRYPT` line present | The new build has another security patch month or Android version. With a lower patch than the ROM, the image starts but does not unlock `/data`; with a higher one it can upgrade the key so that Android no longer unlocks it. Wait for an image built for the new build. |
+| `NEXT` | The same in one sentence: what to do with this image and this ROM. |
 
 A nightly from the same month as your image keeps its security patch, so only `RESULT` decides.
 For lineage-24.0-20261024 and `v2026.10.22` the output was:
@@ -96,11 +130,10 @@ RESULT: match, the kernel modules fit this ROM kernel
 ROM INSTALL: Android starts. ...
 ```
 
-For root (step 7) you also need the new build's unpatched `boot.img`: extract it from the zip's
-`payload.bin`, for example with
-[payload-dumper-go](https://github.com/ssut/payload-dumper-go):
-`payload-dumper-go -p boot,vendor_boot <payload.bin>`. Keep both images; they are also the way
-back if something does not start.
+For root (step 7) you also need the new build's unpatched `boot.img`. In PatchCheck use
+**Save the ROM's images**; `boot`, `vendor_boot` and `dtbo` are already selected in its list. With the
+script, add `-SaveTo <folder>` to the command above. Keep the images; they are also the way back if
+something does not start.
 
 ### Step 1: install the zip to the inactive slot
 
@@ -187,8 +220,9 @@ It prints `current-slot: a` or `b`. Use that letter as `<slot>` below.
 
 ### Step 6: OrangeFox to the new slot
 
-Flash only if patch-check reported `RESULT: match` and no `DECRYPT` line. The phone has no
-recovery partition, so `fastboot flash recovery` does not work; OrangeFox goes to `vendor_boot`:
+Flash only if the PatchCheck card was green, or if the script reported `RESULT: match` and no
+`DECRYPT` line. The phone has no recovery partition, so `fastboot flash recovery` does not
+work; OrangeFox goes to `vendor_boot`:
 
 ```
 fastboot flash vendor_boot_<slot> <OrangeFox .img>
@@ -287,6 +321,7 @@ lunch twrp_bramble-eng
 touch bootable/recovery/orangefox.mk
 mka adbd libminuitwrp mount.ntfs fsck.ntfs mkfs.ntfs libntfs-3g libfuse-lite
 P=out/target/product/bramble
+mkdir -p $P/recovery/root/system/{lib64,bin}
 cp $P/system/lib64/{libminuitwrp,libntfs-3g,libfuse-lite}.so $P/recovery/root/system/lib64/
 cp $P/system/bin/{mount,fsck,mkfs}.ntfs $P/recovery/root/system/bin/
 rm -f $P/vendor_boot.img $P/ramdisk-recovery.img $P/ramdisk-recovery.cpio
@@ -297,6 +332,10 @@ Run the commands on separate lines: `source build/envsetup.sh` can return a non-
 a chain joined with `&&` stops after it.
 
 The output is `out/target/product/bramble/OrangeFox-*-bramble.img` and `.zip`.
+
+For a release, delete `out/target/product/bramble` before step 5. The post-install commands that
+fill the ramdisk do not run again in an incremental build, so the ramdisk can end up with a mix of
+old and new libraries.
 
 Why the extra lines:
 
@@ -340,8 +379,8 @@ A released image is built for one LineageOS build. It carries that build's kerne
 reports its security patch, so it is not a general Pixel 4a (5G) recovery:
 
 - On a ROM with a different kernel the modules do not load, and because `vendor_boot` is also
-  used for the Android boot, Android may not start either. `patch-check.ps1` prints the module
-  version next to the ROM kernel; flash only when it reports a match.
+  used for the Android boot, Android may not start either. PatchCheck and `patch-check.ps1` show
+  the module version next to the ROM kernel; flash only on a green card or a match.
 - If the ROM's security patch differs, keymaster refuses the metadata key (lower patch) or
   upgrades it (higher patch).
 
@@ -354,14 +393,16 @@ dtbo and patch values replaced. A ROM with a different vendor image may need the
 `recovery/root` replaced as well; `recovery-inspect.ps1` lists them.
 
 If you build and test this tree on another ROM, please open an issue with the ROM name and
-build, the `patch-check.ps1` output and `/tmp/recovery.log`.
+build, the PatchCheck report or `patch-check.ps1` output, and `/tmp/recovery.log`.
 
 ## Tools
 
 ### patch-check.ps1
 
-Checks whether a recovery image fits a ROM build before you flash it. `-RecoveryImg` takes the
-OrangeFox `.img` or `.zip`. For a `vendor_boot` image the script prints up to three verdicts:
+Checks whether a recovery image fits a ROM build before you flash it. The
+[PatchCheck](https://github.com/Gursu-Bilisim/PatchCheck) apps for Windows and Android do the same
+check without a command line; the script is kept in that repository and copied here. `-RecoveryImg`
+takes the OrangeFox `.img` or `.zip`. For a `vendor_boot` image the script prints up to four lines:
 
 - `RESULT`: the version of the kernel modules in the image against the ROM kernel. Flash only on
   a match; with other modules Android may not start.
@@ -369,6 +410,7 @@ OrangeFox `.img` or `.zip`. For a `vendor_boot` image the script prints up to th
   lower level keymaster refuses the metadata key and `/data` stays encrypted; on this device it
   returned -62 and then -38, and the key was not changed. With a higher level keymaster can
   upgrade the key, and the ROM can then no longer unlock `/data`.
+- `NEXT`: what to do with this image and this ROM, in one sentence.
 - `ROM INSTALL` (with `-Zip`): whether the ROM package writes `vendor_boot`, read from the
   `payload.bin` manifest. The LineageOS Updater and OrangeFox both install the package to the
   inactive slot, and this OrangeFox build does not write itself back afterwards
@@ -380,14 +422,18 @@ header and from the `/data` line of the ROM's and the recovery's fstab, printed 
 `Recovery fstab`: a recovery whose fscrypt version differs from the ROM's cannot decrypt `/data`.
 These two lines are read from header v0-v2 images and do not appear for bramble, whose fstab is in
 `vendor_boot`.
-Works in Windows PowerShell 5.1 and PowerShell 7. Extracting `boot.img` from an A/B package
-(`payload.bin`) needs [payload-dumper-go](https://github.com/ssut/payload-dumper-go) or the
-`payload_dumper` bundled with Multi Image Kitchen.
+
+Works in Windows PowerShell 5.1 and PowerShell 7. The script reads `boot` from the `payload.bin` of
+an A/B package itself and checks it against the SHA-256 in the package; it needs no payload tool
+and no temporary space. `-SaveTo <folder>` also writes the boot images of the package to a folder.
+Incremental packages do not contain whole images and are refused.
 
 ```
-powershell -ExecutionPolicy Bypass -File patch-check.ps1 -BootImg <boot.img> -RecoveryImg <OrangeFox .img | .zip>
-powershell -ExecutionPolicy Bypass -File patch-check.ps1 -Zip <ota.zip> -RecoveryImg <OrangeFox .img | .zip>
+powershell -ExecutionPolicy Bypass -File patch-check.ps1 -Zip <LineageOS zip> -RecoveryImg <OrangeFox .img | .zip>
 ```
+
+`-BootImg <boot.img>` in place of `-Zip` compares the values only. A bare `boot.img` does not name
+its device, so a pair whose values match gives `device not compared`, never a match.
 
 Example output (lineage-24.0-20261017 and the image built for it):
 

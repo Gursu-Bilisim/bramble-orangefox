@@ -51,14 +51,14 @@ authors and licenses:
 * prebuilt/Image.lz4, prebuilt/dtb/bramble.dtb, prebuilt/dtbo.img,
   prebuilt/vendor_ramdisk/lib/modules/*
   Taken from the LineageOS 24.0 bramble boot, vendor_boot and dtbo images
-  (lineage-24.0-20261017-NIGHTLY-bramble, Linux
-  4.19.325-cip136-st20-g2af5306961ae, clang 22.0.2). GPL-2.0.
+  (lineage-24.0-20261226-NIGHTLY-bramble, Linux
+  4.19.325-cip137-st21-g1a30e65b3214, clang 22.0.2). GPL-2.0.
   The lineage-23.2 branch carries the files of the LineageOS 23.2 build.
   Source: https://github.com/LineageOS/android_kernel_google_redbull
 
 * prebuilt/vendor_ramdisk/first_stage_ramdisk/*
   Android Open Source Project components (bionic, e2fsprogs, f2fs-tools and
-  others) from the vendor_boot image of lineage-24.0-20261017-NIGHTLY-bramble.
+  others) from the vendor_boot image of lineage-24.0-20261226-NIGHTLY-bramble.
 
 * recovery/root/system/bin/linker64_a16, recovery/root/system/lib64/a16/*,
   recovery/root/vendor/lib64/libapexsupport.so

@@ -59,14 +59,17 @@ OrangeFox R12.0_1 for Google Pixel 4a (5G), bramble. Installed to vendor_boot.
 
 **vendor_boot is also used for the normal Android boot.** The image carries the kernel modules
 of one LineageOS $LOS build. Do not flash it on another build, or after a LineageOS update, until
-\`patch-check.ps1\` reports a match; a module mismatch can stop Android from booting.
+a check reports a match; a module mismatch can stop Android from booting. Check the image against
+your ROM zip first with PatchCheck (Windows and Android):
+https://github.com/Gursu-Bilisim/PatchCheck/releases
+
 A LineageOS OTA replaces vendor_boot, so OrangeFox has to be installed again afterwards.
 Other ROMs need a rebuild of this tree with their own images; see "Other ROMs" in README.md.
 
 - \`.img\`: \`fastboot flash vendor_boot_a <img>\` (use the active slot), then select
   Recovery mode in the bootloader menu
 - \`.zip\`: install from a running OrangeFox; it writes vendor_boot_a and vendor_boot_b
-- \`patch-check.ps1 -BootImg <ROM boot.img> -RecoveryImg <img>\` or \`-Zip <ota.zip>\`
+- \`patch-check.ps1 -Zip <LineageOS zip> -RecoveryImg <img or zip>\`: the same check as a script
 - \`recovery-inspect.ps1 -Img <img or zip>\`
 
 Source: device tree in this repository at tag $TAG; changes outside the device tree in
